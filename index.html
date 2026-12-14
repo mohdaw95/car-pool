@@ -78,6 +78,9 @@ main { padding-block: 4px 48px; }
 .badge.st-bought { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.st-gone { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .badge.st-open { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+button.badge.prio { cursor: pointer; background: var(--surface); color: var(--muted); border: 1px dashed var(--line); }
+button.badge.prio.on { background: var(--warn); color: #fff; border: 1px solid transparent; }
+.card.prio { background: var(--warn-soft); border-color: var(--warn); }
 .badge.st-forgotten { background: var(--bg); color: var(--muted); border-color: var(--line); }
 .card.forgotten { opacity: .6 }
 .badge.st-passed { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
@@ -261,6 +264,7 @@ function history(c) {
   if (c.status === "bought") h.push([c.bought_at || "", "You bought this car" + (c.bought_price ? " for " + money(c.bought_price, c.currency) : "")]);
   if (c.status === "gone") h.push([c.gone_at || "", "Ad removed or sold to someone else"]);
   if (c.status === "passed") h.push([c.passed_at || "", "You passed on it"]);
+  if (c.priority) h.push([c.priority_at || "", "Marked as priority"]);
   if (c.status === "forgotten") h.push([c.forgotten_at || "", "You hid this car (Forget)"]);
   h.sort((a, b) => (a[0] || "").localeCompare(b[0] || ""));
   return h;
@@ -276,7 +280,7 @@ function matches(c) {
   if (state.q) { const s = [c.title, c.location, c.seller_phone, c.make, c.model, c.year, c.notes].join(" ").toLowerCase(); if (!s.includes(state.q.toLowerCase())) return false; }
   return true;
 }
-function sortedCars() { return [...state.cars.values()].sort((a, b) => (b.found_at || b.listed_at || "").localeCompare(a.found_at || a.listed_at || "")); }
+function sortedCars() { return [...state.cars.values()].sort((a, b) => ((b.priority && (b.status || "open") === "open") ? 1 : 0) - ((a.priority && (a.status || "open") === "open") ? 1 : 0) || (b.found_at || b.listed_at || "").localeCompare(a.found_at || a.listed_at || "")); }
 function renderTiles() {
   const all = [...state.cars.values()], open = all.filter((c) => (!c.status || c.status === "open") && !isPaused(c)).length, bought = all.filter((c) => c.status === "bought").length, contacted = all.filter((c) => c.contacted_at).length;
   const wk = Date.now() - 7 * 864e5, recent = all.filter((c) => c.found_at && new Date(c.found_at.replace(" ", "T") + ":00+03:00").getTime() > wk).length;
@@ -299,10 +303,10 @@ function card(c) {
   const pane = state.open.get(c.id);
   const waSeller = c.seller_phone ? `<a href="https://wa.me/${esc(String(c.seller_phone).replace(/\D/g, ""))}?text=${waText(c)}" target="_blank" rel="noopener">${ICONS.wa}Send WhatsApp</a>` : `<button aria-disabled="true" data-act="nophone">${ICONS.wa}Send WhatsApp</button>`;
   const fresh = isNew(c) && st === "open" && !isPaused(c), warns = warnings(c);
-  return `<article class="card ${st === "bought" ? "bought" : ""} ${st === "forgotten" || isPaused(c) ? "forgotten" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
+  return `<article class="card ${st === "bought" ? "bought" : ""} ${st === "forgotten" || isPaused(c) ? "forgotten" : ""} ${c.priority && st === "open" ? "prio" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
     <div class="chead"><div class="cbody">
       <div class="ctop"><h3 class="title">${esc(c.title)}</h3><div class="price">${esc(money(c.price, c.currency))}<small>ad price</small><small class="lastp ${lp !== c.price ? "has" : ""}">Seller last price: ${lp !== c.price ? esc(money(lp, c.currency)) : "not yet"}</small></div></div>
-      <div class="badges">${fresh ? '<span class="badge new">New · last 24 h</span>' : ""}${isPaused(c) ? '<span class="badge st-forgotten">Paused model · not in the search</span>' : ""}${warns.map((w) => `<span class="badge red">⚠ ${esc(w)}</span>`).join("")}<span class="badge plat">${esc(PLAT[c.platform] || c.platform || "")}</span><span class="badge st-${st}">${st === "open" ? "Open" : st === "bought" ? "Bought" : st === "gone" ? "Gone" : st === "forgotten" ? "Forgotten" : "Passed"}</span>${c.contacted_at ? '<span class="badge">Seller contacted</span>' : ""}${c.seller_reply ? '<span class="badge">Replied</span>' : ""}</div>
+      <div class="badges">${fresh ? '<span class="badge new">New · last 24 h</span>' : ""}${isPaused(c) ? '<span class="badge st-forgotten">Paused model · not in the search</span>' : ""}${warns.map((w) => `<span class="badge red">⚠ ${esc(w)}</span>`).join("")}<span class="badge plat">${esc(PLAT[c.platform] || c.platform || "")}</span>${st === "open" ? `<button class="badge prio ${c.priority ? "on" : ""}" data-act="prio" title="Mark as priority">${c.priority ? "★ Priority" : "☆ Priority"}</button>` : `<span class="badge st-${st}">${st === "bought" ? "Bought" : st === "gone" ? "Gone" : st === "forgotten" ? "Forgotten" : "Passed"}</span>`}${c.contacted_at ? '<span class="badge">Seller contacted</span>' : ""}${c.seller_reply ? '<span class="badge">Replied</span>' : ""}</div>
       <div class="facts">${facts}</div>
       ${loc}
     </div></div>
@@ -364,6 +368,7 @@ document.addEventListener("click", async (ev) => {
   else if (act === "buy") { state.open.set(id, "bought"); render(); }
   else if (act === "confirmbought") { const p = $("bp-" + id)?.value; state.open.delete(id); await save(id, { status: "bought", bought_at: t, ...(p ? { bought_price: Number(p) } : {}) }); }
   else if (act === "unbuy") { await save(id, { status: "open", bought_at: { __delete__: true } }).catch(() => {}); }
+  else if (act === "prio") { await save(id, c.priority ? { priority: { __delete__: true } } : { priority: true, priority_at: t }); }
   else if (act === "forget") { state.open.delete(id); await save(id, { status: "forgotten", forgotten_at: t }); toast("Hidden. It stays under All."); }
   else if (act === "unforget") { await save(id, { status: "open", forgotten_at: { __delete__: true } }); }
   else if (act === "gone") { state.open.delete(id); await save(id, { status: "gone", gone_at: t }); }
