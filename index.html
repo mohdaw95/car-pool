@@ -33,6 +33,7 @@
   --warn: #f0b24f; --warn-soft: #3a2a0e; --good: #6fd38f; --good-soft: #163a22; --bad: #ff8a80; --bad-soft: #3d1a17;
   --rail: #3b4642; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); color-scheme: dark }
 * { box-sizing: border-box }
+input, select, textarea { font-size: 16px !important; } /* iPhone Safari zooms into any field smaller than 16px */
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45; margin: 0; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
 a { color: var(--accent) }
