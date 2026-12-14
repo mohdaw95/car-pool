@@ -106,6 +106,8 @@ main { padding-block: 4px 48px; }
 @media (max-width: 760px) { .acts { justify-content: flex-start; max-width: none } }
 .acts button, .acts a { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; font-size: .78rem; font-weight: 500; cursor: pointer; color: var(--fg); text-align: center; line-height: 1.15; white-space: nowrap; }
 .acts .pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.acts a.openad { flex: 1 1 100%; min-height: 44px; font-size: .95rem; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); order: -1; }
+.acts a.openad svg { width: 18px; height: 18px; }
 .acts .done { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .acts [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .acts svg { width: 14px; height: 14px; flex: none; }
@@ -316,7 +318,7 @@ function card(c) {
       <a href="https://api.whatsapp.com/send?text=${sendLinkText(c)}" target="_blank" rel="noopener">${ICONS.send}Send link</a>
       <button data-act="sendto" class="${(c.sent_to || []).length ? "done" : ""}">${ICONS.wa}${countryOf(c) === "UAE" ? "Send to Fathi / مهند" : "Send to مهند"}</button>
       ${waSeller}
-      <a href="${esc(c.url || "#")}" target="_blank" rel="noopener">${ICONS.open}Open the ad</a>
+      <a class="openad" href="${esc(c.url || "#")}" target="_blank" rel="noopener">${ICONS.open}Open the ad</a>
       ${st === "forgotten" ? `<button data-act="unforget">${ICONS.hide}Show again</button>` : st === "bought" ? "" : `<button data-act="forget">${ICONS.hide}Forget</button>`}
     </div>
   </article>`;
