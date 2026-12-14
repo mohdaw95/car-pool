@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Car pool</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Car pool">
+<meta name="theme-color" content="#0f6e56">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="A private pool of the used cars the hourly car monitor found on Mzad Qatar, Qatar Sale, Qatar Living, Dubizzle and Facebook Marketplace. Each car card shows the ad, price, mileage and a history timeline: when it was listed, when the monitor found it, when it was sent on WhatsApp, when the seller was contacted and what they replied. Buttons mark a car as bought, record the seller's last price, share or send the link, open all ads for that model and message the seller on WhatsApp. Also called the car list, car tracker or used-car finds.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a garage board. Sticky toolbar with counts and filters, then a responsive grid of car cards; each card is ad facts on top, a dated history rail, and a row of actions. */
+:root {
+  --bg: #f3f4f1; --surface: #ffffff; --fg: #15201d; --muted: #5d6b66; --line: #d8ddd9;
+  --accent: #0f6e56; --accent-ink: #ffffff; --accent-soft: #e2f1ea;
+  --warn: #9a5b00; --warn-soft: #fff1d6; --good: #1d6f3a; --good-soft: #e0f3e5; --bad: #a3322b; --bad-soft: #fbe4e1;
+  --rail: #c7cfca; --shadow: 0 1px 2px rgba(21,32,29,.06), 0 6px 18px rgba(21,32,29,.06);
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121715; --surface: #1b2220; --fg: #eaf0ed; --muted: #9aa8a2; --line: #2d3733;
+  --accent: #4fc39b; --accent-ink: #0b1510; --accent-soft: #15302a;
+  --warn: #f0b24f; --warn-soft: #3a2a0e; --good: #6fd38f; --good-soft: #163a22; --bad: #ff8a80; --bad-soft: #3d1a17;
+  --rail: #3b4642; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121715; --surface: #1b2220; --fg: #eaf0ed; --muted: #9aa8a2; --line: #2d3733;
+  --accent: #4fc39b; --accent-ink: #0b1510; --accent-soft: #15302a;
+  --warn: #f0b24f; --warn-soft: #3a2a0e; --good: #6fd38f; --good-soft: #163a22; --bad: #ff8a80; --bad-soft: #3d1a17;
+  --rail: #3b4642; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3); color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+a { color: var(--accent) }
+button { font: inherit; color: inherit }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-block: 10px; }
+h1 { font-family: var(--display); font-size: 1.35rem; margin: 0; letter-spacing: -.01em; }
+.sub { color: var(--muted); font-size: .85rem; }
+.tome { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.badge.new { background: var(--warn); color: #fff; border-color: transparent; }
+.badge.red { background: var(--bad); color: #fff; border-color: transparent; }
+.card.flagged { border-left: 4px solid var(--bad); }
+.card.today { border-color: var(--warn); }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.tile { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--bg); min-width: 84px; text-align: left; cursor: pointer; }
+.tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.tile b { font-family: var(--display); font-size: 1.15rem; display: block; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile span { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 12px 4px; align-items: center; }
+.tools select, .tools input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); min-width: 0; }
+.tools input { flex: 1 1 160px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--surface); border: 0; padding: 7px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.note { font-size: .85rem; color: var(--muted); padding-block: 4px 10px; }
+.note.warn { color: var(--warn); }
+main { padding-block: 4px 48px; }
+.grid { display: flex; flex-direction: column; gap: 8px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 10px 14px; min-width: 0; scroll-margin-top: 140px; }
+@media (max-width: 760px) { .card { grid-template-columns: minmax(0, 1fr) } }
+.card.hl { outline: 2px solid var(--accent); }
+.card.bought { opacity: .85 }
+.chead { min-width: 0; }
+.cbody { min-width: 0; }
+@media (max-width: 420px) { .ctop { flex-wrap: wrap } .price { text-align: left } }
+.ctop { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.title { font-family: var(--display); font-weight: 700; font-size: 1.02rem; line-height: 1.25; margin: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.badge { font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.badge.plat { color: var(--fg); }
+.badge.st-bought { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.badge.st-gone { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.badge.st-open { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.badge.st-passed { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.price { font-family: var(--display); font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.price small { display: block; font-family: var(--body); font-size: .72rem; font-weight: 500; color: var(--muted); }
+.price small.lastp { margin-top: 3px; font-size: .8rem; }
+.price small.lastp.has { color: var(--good); font-weight: 700; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .84rem; color: var(--muted); margin-top: 6px; }
+.facts b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.loc { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 9px 3px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .86rem; }
+.loc svg { width: 14px; height: 14px; flex: none; }
+.hist { grid-column: 1 / -1; order: 5; border-top: 1px dashed var(--line); padding-top: 6px; }
+.hist summary { cursor: pointer; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.hist summary::-webkit-details-marker { display: none }
+.hist summary::before { content: "\25B8"; font-size: .9rem; }
+.hist[open] summary::before { content: "\25BE"; }
+.hist .tl { margin: 6px 0 4px 4px; }
+.tl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--rail); display: flex; flex-direction: column; gap: 6px; }
+.tl li { position: relative; font-size: .86rem; }
+.tl li::before { content: ""; position: absolute; left: -19px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--rail); }
+.tl li.now::before { background: var(--accent); }
+.tl time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.tl .q { color: var(--muted); }
+.reply { background: var(--bg); border-radius: 8px; padding: 6px 8px; margin-top: 4px; font-size: .85rem; white-space: pre-wrap; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 440px; }
+@media (max-width: 760px) { .acts { justify-content: flex-start; max-width: none } }
+.acts button, .acts a { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; font-size: .78rem; font-weight: 500; cursor: pointer; color: var(--fg); text-align: center; line-height: 1.15; white-space: nowrap; }
+.acts .pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.acts .done { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.acts [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.acts svg { width: 14px; height: 14px; flex: none; }
+.panel { grid-column: 1 / -1; order: 4; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: .88rem; }
+.panel .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.panel input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); min-width: 0; flex: 1 1 90px; }
+.panel button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.panel button.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.panel a.pbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; }
+.panel a.pbtn svg { width: 15px; height: 15px; }
+.panel a.pbtn.both { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+.panel .ph { margin: 6px 0 0; padding-left: 16px; color: var(--muted); }
+.copybox { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; word-break: break-all; user-select: all; }
+.empty { border: 1px dashed var(--line); border-radius: 14px; padding: 28px 18px; text-align: center; color: var(--muted); }
+.empty b { color: var(--fg); font-family: var(--display); font-size: 1.05rem; display: block; margin-bottom: 4px; }
+table.all { width: 100%; border-collapse: collapse; font-size: .86rem; background: var(--surface); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table.all th, table.all td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.all th { background: var(--bg); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+table.all td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 9px 14px; border-radius: 999px; font-size: .85rem; z-index: 20; max-width: calc(100% - 32px); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: outline-color .2s } }
+.gate[hidden] { display: none; }
+.gate { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.gate form { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 22px 20px; width: min(420px, 100%); }
+.gate h2 { font-family: var(--display); margin: 0 0 4px; font-size: 1.25rem; }
+.gate p { color: var(--muted); font-size: .88rem; margin: 0 0 12px; }
+.gate label { display: block; font-size: .8rem; font-weight: 600; margin: 12px 0 4px; }
+.gate input { width: 100%; font: inherit; font-size: 1.1rem; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); letter-spacing: .1em; }
+.gate input.tok { font-size: .85rem; letter-spacing: 0; font-family: ui-monospace, Menlo, monospace; }
+.gate button { margin-top: 16px; width: 100%; padding: 11px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 1rem; cursor: pointer; }
+.gate .err { color: var(--bad); font-size: .85rem; margin-top: 8px; min-height: 1.2em; }
+.gate details { margin-top: 10px; font-size: .85rem; color: var(--muted); }
+.gate details summary { cursor: pointer; }
+.gear { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.gear svg { width: 17px; height: 17px; }
+.sync { font-size: .78rem; color: var(--muted); }
+.sync.pending { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="gate" id="gate" hidden><form id="gateform">
+  <h2>Car pool</h2><p>Private. Enter your PIN to open the pool on this device.</p>
+  <label for="pin">PIN</label><input id="pin" inputmode="numeric" autocomplete="off" autofocus>
+  <details id="tokbox"><summary>GitHub token (needed only to save changes from this device)</summary>
+    <label for="tok">Fine-grained token for the car-pool repo (Contents: read and write)</label><input id="tok" class="tok" autocomplete="off" placeholder="github_pat_…">
+    <p style="margin-top:6px">Without a token the pool is read-only here. The token stays in this browser only.</p></details>
+  <div class="err" id="gateerr"></div>
+  <button type="submit">Open the pool</button>
+</form></div>
+
+<header class="top"><div class="wrap">
+  <div><h1>Car pool</h1><div class="sub" id="sub">Every car the hourly monitor found, with its history.</div></div>
+  <a class="tome" id="tome" href="#" target="_blank" rel="noopener">Send pool link to my WhatsApp</a>
+  <button class="gear" id="gear" title="PIN and GitHub token" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+  <div class="tiles" id="tiles"></div>
+</div></header>
+
+<div class="wrap">
+  <div class="tools">
+    <div class="seg" id="viewseg"><button data-v="cards" aria-pressed="true">List</button><button data-v="table" aria-pressed="false">All ads</button></div>
+    <div class="seg" id="cseg" aria-label="Country"><button data-c="Qatar" aria-pressed="false">&#x1F1F6;&#x1F1E6; Qatar</button><button data-c="UAE" aria-pressed="false">&#x1F1E6;&#x1F1EA; UAE</button></div>
+    <select id="fplat"><option value="">All platforms</option></select>
+    <select id="fmodel"><option value="">All models</option></select>
+    <input id="q" type="search" placeholder="Search title, location, phone…" aria-label="Search">
+  </div>
+  <div class="note" id="note">Loading the pool…</div>
+  <div class="sync" id="sync"></div>
+</div>
+
+<main class="wrap">
+  <div id="cards" class="grid"></div>
+  <div id="table" class="tablewrap" hidden></div>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ICONS = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z"/><circle cx="7" cy="7" r="1.5"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 1.8a8.2 8.2 0 1 1-4.2 15.3l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 0 1 12 3.8Zm-3.3 4.4c-.2 0-.5 0-.7.3-.3.3-1 1-1 2.3s1 2.7 1.1 2.9c.2.2 2 3.1 4.9 4.2 2.4.9 2.9.8 3.4.7.5 0 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3l-2-1c-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.5-.9-.8-1.5-1.7-1.6-2-.2-.3 0-.4.1-.6l.4-.5.3-.5v-.5l-.9-2.2c-.2-.5-.4-.5-.6-.5h-.4Z"/></svg>',
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h-2v-5l2.5-6h11l2.5 6v5h-2"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/></svg>'
+};
+const PLAT = { mzad: "Mzad Qatar", qatarsale: "Qatar Sale", ql: "Qatar Living", dubizzle: "Dubizzle UAE", fb: "Facebook Marketplace" };
+const state = { cars: new Map(), view: "cards", country: "", plat: "", model: "", q: "", status: "open", open: new Map(), loaded: false };
+function countryOf(c) { if (c.country) return c.country; if (c.platform === "dubizzle" || (c.currency || "").toUpperCase() === "AED") return "UAE"; if (c.platform === "mzad" || c.platform === "qatarsale" || c.platform === "ql" || (c.currency || "").toUpperCase() === "QAR") return "Qatar"; return "Other"; }
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); }
+function fmtN(n) { return n == null || n === "" ? "" : Number(n).toLocaleString("en-US"); }
+function money(n, cur) { return n == null || n === "" ? "no price" : (cur || "QAR") + " " + fmtN(n); }
+function when(s) { // "YYYY-MM-DD HH:MM" (Qatar time) -> "13 Dec 2026, 12:33 PM"
+  if (!s) return ""; const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(s); if (!m) return s;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 12, m[5] ? +m[5] : 0));
+  let out = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  if (m[4]) { let h = +m[4], ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; out += ", " + h + ":" + m[5] + " " + ap; }
+  return out;
+}
+function nowQatar() { const d = new Date(Date.now() + 3 * 3600e3); return d.toISOString().slice(0, 16).replace("T", " "); }
+function poolLink(id) { const u = new URL(location.href); u.search = ""; u.hash = id; return u.href; }
+function allAdsUrl(c) {
+  if (c.all_ads_url) return c.all_ads_url;
+  const mk = (c.make || "").toLowerCase().replace(/\s+/g, "-"), md = (c.model || "").toLowerCase().replace(/\s+/g, "-");
+  const q = encodeURIComponent([c.make, c.model].filter(Boolean).join(" "));
+  switch (c.platform) {
+    case "mzad": return "https://mzadqatar.com/en/cars/sale/" + mk + (md ? "/" + md : "");
+    case "qatarsale": return "https://qatarsale.com/en/products/cars_for_sale/" + mk + (md ? "-" + md.replace(/-/g, "_") : "") + "?sort=AuctionStartTime_desc";
+    case "ql": return "https://www.qatarliving.com/en/vehicles/cars?vehiclemakes=" + encodeURIComponent(c.make || "") + "&sortby=createdDate_desc";
+    case "dubizzle": return "https://uae.dubizzle.com/motors/used-cars/" + mk + "/" + (md ? md + "/" : "") + "?sorting=newest";
+    case "fb": return "https://www.facebook.com/marketplace/" + ((c.country || "").toLowerCase() === "uae" ? "dubai" : "doha") + "/search?query=" + q + "&sortBy=creation_time_descend";
+    default: return c.url;
+  }
+}
+function waText(c) { return encodeURIComponent("hello\n" + (c.url || "") + "\nis it GCC\nany accidents\nis the chassis ok?\nand what is the last price i will finalize today"); }
+function sendLinkText(c) { return encodeURIComponent(c.title + " – " + money(lastPrice(c), c.currency) + (c.km ? " – " + fmtN(c.km) + " km" : "") + (c.location ? " – " + c.location : "") + "\nAd: " + (c.url || "") + "\nIn my pool: " + poolLink(c.id)); }
+let MY_PHONE = "";
+let PEOPLE = { fathi: { name: "Fathi", phone: "" }, mohannad: { name: "مهند Mohannad", phone: "" } };
+function personText(c, who) { const p = lastPrice(c); const line = [c.title, money(p, c.currency) + (p !== c.price ? " (seller last price)" : " (ad price)"), c.km ? fmtN(c.km) + " km" : "", [c.location, countryOf(c)].filter(Boolean).join(", ")].filter(Boolean).join(" – "); return encodeURIComponent(line + "\nAd: " + (c.url || "") + (c.seller_phone ? "\nSeller mobile: +" + c.seller_phone : (c.platform === "fb" ? "\nSeller: message on Facebook Marketplace" : "")) + "\nIn my pool: " + poolLink(c.id)); }
+function personLink(c, who) { return "https://wa.me/" + PEOPLE[who].phone + "?text=" + personText(c, who); }
+function poolHome() { const u = new URL(location.href); u.search = ""; u.hash = ""; return u.href; }
+function isToday(s) { if (!s) return false; const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(s); if (!m) return false; const t = Date.UTC(+m[1], +m[2] - 1, +m[3], (m[4] ? +m[4] : 0) - 3, m[5] ? +m[5] : 0); return Date.now() - t < 24 * 3600e3; }
+function isNew(c) { return isToday(c.found_at) || isToday(c.listed_at); }
+function warnings(c) {
+  const w = [], f = new Set((c.flags || []).map((x) => String(x).toLowerCase()));
+  const txt = [c.title, c.notes, c.spec, c.seller_reply, c.fuel].join(" ").toLowerCase();
+  if (f.has("taxi") || /\b(ex[- ]?taxi|taxi|limo|limousine|uber|careem)\b/.test(txt) || /تاكسي|ليموزين/.test(txt)) w.push("Taxi / ex-taxi");
+  if (c.km != null && c.km !== "" && Number(c.km) > 200000) w.push("Over 200K km · " + fmtN(c.km));
+  if (f.has("chassis") || f.has("accident") || /\b(chassis|chasis|chassie|frame damage|major accident|total loss|salvage)\b/.test(txt) || /شاصي|شاسي|حادث كبير/.test(txt)) w.push("Chassis / accident");
+  if (f.has("not_gcc") || f.has("import") || /\b(non[- ]?gcc|not gcc|import(ed)?|japan(ese)? spec|us spec|american spec|canada|canadian|korean spec)\b/.test(txt) || /وارد|امريكي|أمريكي|ياباني|كندي/.test(txt)) w.push("Not GCC");
+  return w;
+}
+function history(c) {
+  const h = [];
+  if (c.listed_at) h.push([c.listed_at, "Listed on " + (PLAT[c.platform] || c.platform) + (c.seller_name ? " by " + c.seller_name : "")]);
+  if (c.found_at) h.push([c.found_at, "Found by the hourly monitor" + (c.source_run ? " (" + c.source_run + ")" : "")]);
+  if (c.sent_at) h.push([c.sent_at, "Sent to you on WhatsApp"]);
+  if (c.contacted_at) h.push([c.contacted_at, "Seller contacted on " + (c.contact_via || "WhatsApp") + (c.seller_phone ? " +" + c.seller_phone : "") + (c.contact_note ? " · " + c.contact_note : "")]);
+  if (c.seller_reply) h.push([c.replied_at || "", "Seller replied", c.seller_reply]);
+  for (const p of c.price_history || []) h.push([p.at || "", "Price: " + money(p.price, p.currency || c.currency) + (p.note ? " · " + p.note : "")]);
+  for (const s of c.sent_to || []) h.push([s.at || "", "Sent to " + (PEOPLE[s.to] ? PEOPLE[s.to].name : s.to) + " on WhatsApp"]);
+  if (c.status === "bought") h.push([c.bought_at || "", "You bought this car" + (c.bought_price ? " for " + money(c.bought_price, c.currency) : "")]);
+  if (c.status === "gone") h.push([c.gone_at || "", "Ad removed or sold to someone else"]);
+  if (c.status === "passed") h.push([c.passed_at || "", "You passed on it"]);
+  h.sort((a, b) => (a[0] || "").localeCompare(b[0] || ""));
+  return h;
+}
+function lastPrice(c) { const ph = c.price_history || []; return c.last_price != null ? c.last_price : ph.length ? ph[ph.length - 1].price : c.price; }
+function matches(c) {
+  if (state.status === "open" && c.status && c.status !== "open") return false;
+  if (state.status === "bought" && c.status !== "bought") return false;
+  if (state.status === "contacted" && !c.contacted_at) return false;
+  if (state.country && countryOf(c) !== state.country) return false;
+  if (state.plat && c.platform !== state.plat) return false;
+  if (state.model && (c.model || "") !== state.model) return false;
+  if (state.q) { const s = [c.title, c.location, c.seller_phone, c.make, c.model, c.year, c.notes].join(" ").toLowerCase(); if (!s.includes(state.q.toLowerCase())) return false; }
+  return true;
+}
+function sortedCars() { return [...state.cars.values()].sort((a, b) => (b.found_at || b.listed_at || "").localeCompare(a.found_at || a.listed_at || "")); }
+function renderTiles() {
+  const all = [...state.cars.values()], open = all.filter((c) => !c.status || c.status === "open").length, bought = all.filter((c) => c.status === "bought").length, contacted = all.filter((c) => c.contacted_at).length;
+  const wk = Date.now() - 7 * 864e5, recent = all.filter((c) => c.found_at && new Date(c.found_at.replace(" ", "T") + ":00+03:00").getTime() > wk).length;
+  const t = (k, n, l) => `<button class="tile" data-status="${k}" aria-pressed="${state.status === k}"><b>${n}</b><span>${l}</span></button>`;
+  $("tiles").innerHTML = t("open", open, "Open") + t("contacted", contacted, "Contacted") + t("bought", bought, "Bought") + t("all", all.length, "All");
+  const today = all.filter(isNew).length;
+  $("sub").textContent = all.length ? `${all.length} cars · ${today} new in the last 24 h · ${recent} in the last 7 days` : "Every car the hourly monitor found, with its history.";
+}
+function renderFilters() {
+  const plats = new Set(), models = new Set(), countries = new Set();
+  for (const c of state.cars.values()) { if (c.platform) plats.add(c.platform); if (c.model) models.add(c.model); countries.add(countryOf(c)); }
+  document.querySelectorAll("#cseg button").forEach((b) => b.setAttribute("aria-pressed", state.country === b.dataset.c));
+  const fill = (el, vals, label) => { const cur = el.value; el.innerHTML = `<option value="">${label}</option>` + [...vals].sort().map((v) => `<option value="${esc(v)}">${esc(label === "All platforms" ? PLAT[v] || v : v)}</option>`).join(""); el.value = cur; };
+  fill($("fplat"), plats, "All platforms"); fill($("fmodel"), models, "All models");
+}
+function card(c) {
+  const st = c.status || "open", lp = lastPrice(c), h = history(c), ph = c.price_history || [];
+  const facts = [c.year && `<span>Year <b>${esc(c.year)}</b></span>`, c.km != null && c.km !== "" && `<span>Mileage <b>${fmtN(c.km)} km</b></span>`, c.fuel && `<span>${esc(c.fuel)}</span>`, c.spec && `<span>${esc(c.spec)}</span>`].filter(Boolean).join("");
+  const loc = `<div class="loc">${ICONS.pin}${esc([c.location, countryOf(c)].filter((x, i, a) => x && a.indexOf(x) === i).join(", ") || "Location not stated")}</div>`;
+  const pane = state.open.get(c.id);
+  const waSeller = c.seller_phone ? `<a href="https://wa.me/${esc(String(c.seller_phone).replace(/\D/g, ""))}?text=${waText(c)}" target="_blank" rel="noopener">${ICONS.wa}Send WhatsApp</a>` : `<button aria-disabled="true" data-act="nophone">${ICONS.wa}Send WhatsApp</button>`;
+  const fresh = isNew(c) && st === "open", warns = warnings(c);
+  return `<article class="card ${st === "bought" ? "bought" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
+    <div class="chead"><div class="cbody">
+      <div class="ctop"><h3 class="title">${esc(c.title)}</h3><div class="price">${esc(money(c.price, c.currency))}<small>ad price</small><small class="lastp ${lp !== c.price ? "has" : ""}">Seller last price: ${lp !== c.price ? esc(money(lp, c.currency)) : "not yet"}</small></div></div>
+      <div class="badges">${fresh ? '<span class="badge new">New · last 24 h</span>' : ""}${warns.map((w) => `<span class="badge red">⚠ ${esc(w)}</span>`).join("")}<span class="badge plat">${esc(PLAT[c.platform] || c.platform || "")}</span><span class="badge st-${st}">${st === "open" ? "Open" : st === "bought" ? "Bought" : st === "gone" ? "Gone" : "Passed"}</span>${c.contacted_at ? '<span class="badge">Seller contacted</span>' : ""}${c.seller_reply ? '<span class="badge">Replied</span>' : ""}</div>
+      <div class="facts">${facts}</div>
+      ${loc}
+    </div></div>
+    <details class="hist"><summary>History · ${h.length} ${h.length === 1 ? "event" : "events"}${h.length ? " · last: " + esc(when(h[h.length - 1][0]) || "") : ""}</summary><ul class="tl">${h.length ? h.map((e, i) => `<li class="${i === h.length - 1 ? "now" : ""}"><time>${esc(when(e[0]) || "date unknown")}</time>${esc(e[1])}${e[2] ? `<div class="reply">${esc(e[2])}</div>` : ""}</li>`).join("") : '<li><span class="q">No history recorded yet.</span></li>'}</ul></details>
+    ${pane === "price" ? `<div class="panel"><b>Last price</b> from the seller: ${esc(money(lp, c.currency))}${ph.length ? `<ul class="ph">${ph.map((p) => `<li>${esc(when(p.at))}: ${esc(money(p.price, p.currency || c.currency))}${p.note ? " · " + esc(p.note) : ""}</li>`).join("")}</ul>` : '<div class="q" style="color:var(--muted)">Only the ad price so far. Record what the seller tells you:</div>'}
+      <div class="row"><input id="lp-${esc(c.id)}" type="number" inputmode="numeric" placeholder="Last price (${esc(c.currency || "QAR")})"><input id="ln-${esc(c.id)}" placeholder="Note (e.g. final, on WhatsApp)"><button class="pri" data-act="saveprice">Save</button><button data-act="close">Close</button></div></div>` : ""}
+    ${pane === "bought" ? `<div class="panel"><b>Mark as bought?</b> It moves to the Bought list and stays in the history.<div class="row"><input id="bp-${esc(c.id)}" type="number" inputmode="numeric" placeholder="Price paid (optional)"><button class="pri" data-act="confirmbought">Yes, I bought it</button><button data-act="close">Not yet</button></div><div class="row"><button data-act="gone">Ad gone / sold to someone else</button><button data-act="passed">I passed on it</button></div></div>` : ""}
+    ${pane === "sendto" ? `<div class="panel"><b>Send this car on WhatsApp</b> · ${lp !== c.price ? "with the seller's last price " + esc(money(lp, c.currency)) : "with the ad price " + esc(money(c.price, c.currency))}${c.seller_phone ? " and the seller's mobile" : ""}.<div class="row">${countryOf(c) === "UAE" ? `<a class="pbtn" data-act="sentto" data-who="fathi" href="${esc(personLink(c, "fathi"))}" target="_blank" rel="noopener">${ICONS.wa}Fathi</a>` : ""}<a class="pbtn" data-act="sentto" data-who="mohannad" href="${esc(personLink(c, "mohannad"))}" target="_blank" rel="noopener">${ICONS.wa}مهند Mohannad</a>${countryOf(c) === "UAE" ? `<a class="pbtn both" data-act="sentto" data-who="fathi" data-both="1" href="${esc(personLink(c, "fathi"))}" target="_blank" rel="noopener">${ICONS.wa}Both (Fathi first, then Mohannad)</a>` : ""}<button data-act="close">Close</button></div>${state.open.get(c.id + ":both") ? `<div class="row"><span style="align-self:center">Step 2:</span><a class="pbtn" data-act="sentto" data-who="mohannad" href="${esc(personLink(c, "mohannad"))}" target="_blank" rel="noopener">${ICONS.wa}Now send to مهند Mohannad</a></div>` : ""}${(c.sent_to || []).length ? `<div class="q" style="color:var(--muted);margin-top:6px">Already sent: ${esc((c.sent_to || []).map((s) => (PEOPLE[s.to] ? PEOPLE[s.to].name : s.to) + " " + when(s.at)).join(" · "))}</div>` : ""}</div>` : ""}
+    ${pane === "nophone" ? `<div class="panel">No seller number saved for this ad. Open the ad and message the seller there.<div class="row"><a class="pri" style="padding:6px 10px;border-radius:8px;text-decoration:none;background:var(--accent);color:var(--accent-ink)" href="${esc(c.url || "#")}" target="_blank" rel="noopener">Open the ad</a><button data-act="close">Close</button></div></div>` : ""}
+    <div class="acts">
+      ${st === "bought" ? `<button class="done" data-act="unbuy">${ICONS.check}Bought</button>` : `<button class="pri" data-act="buy">${ICONS.check}I bought it</button>`}
+      <button data-act="price">${ICONS.tag}Last price</button>
+      <a href="https://api.whatsapp.com/send?text=${sendLinkText(c)}" target="_blank" rel="noopener">${ICONS.send}Send link</a>
+      <button data-act="sendto" class="${(c.sent_to || []).length ? "done" : ""}">${ICONS.wa}${countryOf(c) === "UAE" ? "Send to Fathi / مهند" : "Send to مهند"}</button>
+      <a href="${esc(allAdsUrl(c))}" target="_blank" rel="noopener">${ICONS.list}See all ads</a>
+      ${waSeller}
+      <a href="${esc(c.url || "#")}" target="_blank" rel="noopener">${ICONS.open}Open the ad</a>
+    </div>
+  </article>`;
+}
+function renderTable(list) {
+  if (!list.length) { $("table").innerHTML = ""; return; }
+  $("table").innerHTML = `<table class="all"><thead><tr><th>Car</th><th>Year</th><th>Price</th><th>Last price</th><th>Km</th><th>Location</th><th>Country</th><th>Platform</th><th>Listed</th><th>Found</th><th>Sent to you</th><th>Seller contacted</th><th>Warnings</th><th>Status</th><th>Ad</th></tr></thead><tbody>${list.map((c) => `<tr><td>${esc(c.title)}</td><td>${esc(c.year || "")}</td><td class="num">${esc(money(c.price, c.currency))}</td><td class="num">${esc(money(lastPrice(c), c.currency))}</td><td class="num">${fmtN(c.km)}</td><td>${esc(c.location || "")}</td><td>${esc(countryOf(c))}</td><td>${esc(PLAT[c.platform] || c.platform || "")}</td><td>${esc(when(c.listed_at))}</td><td>${esc(when(c.found_at))}</td><td>${esc(when(c.sent_at))}</td><td>${esc(when(c.contacted_at))}${c.seller_phone ? " +" + esc(c.seller_phone) : ""}</td><td style="color:var(--bad)">${esc(warnings(c).join(", "))}</td><td>${esc(c.status || "open")}</td><td><a href="${esc(c.url || "#")}" target="_blank" rel="noopener">open</a></td></tr>`).join("")}</tbody></table>`;
+}
+function render() {
+  renderTiles(); renderFilters();
+  const list = sortedCars().filter(matches);
+  $("cards").hidden = state.view !== "cards"; $("table").hidden = state.view !== "table";
+  if (!state.cars.size) {
+    $("cards").innerHTML = `<div class="empty"><b>${state.loaded ? "No cars in the pool yet" : "Loading the pool…"}</b>${state.loaded ? "Cars arrive here from the hourly monitor on your Mac. Each one keeps its listing date, the time it was sent to you, the seller contact and the prices." : ""}</div>`;
+    $("table").innerHTML = ""; return;
+  }
+  if (state.view === "cards") $("cards").innerHTML = list.length ? list.map(card).join("") : `<div class="empty"><b>Nothing matches</b>Change the filters above.</div>`;
+  else renderTable(list);
+  if (state.cars.size) $("note").textContent = `${list.length} of ${state.cars.size} cars shown · prices as posted; "Last price" is what the seller told you.`;
+}
+function applyPatch(obj, patch) { for (const [k, v] of Object.entries(patch)) { if (v && typeof v === "object" && v.__delete__) delete obj[k]; else obj[k] = v; } return obj; }
+async function save(id, patch) {
+  const c = state.cars.get(id); if (!c) return;
+  applyPatch(c, patch); render();
+  if (!gh.token) { toast("Changed on this screen only. Add a GitHub token (⚙) to save."); return; }
+  try { await gh.write((payload) => { payload.cars[id] = applyPatch(payload.cars[id] || {}, patch); }, "Pool: " + id + " " + Object.keys(patch).join(",")); toast("Saved to the pool"); }
+  catch (e) { console.error(e); toast("Couldn't save: " + (e.message || e)); }
+}
+document.addEventListener("click", async (ev) => {
+  const tile = ev.target.closest(".tile"); if (tile) { state.status = tile.dataset.status; render(); return; }
+  const seg = ev.target.closest("#viewseg button"); if (seg) { state.view = seg.dataset.v; document.querySelectorAll("#viewseg button").forEach((b) => b.setAttribute("aria-pressed", b === seg)); render(); return; }
+  const btn = ev.target.closest("[data-act]"); if (!btn) return;
+  const art = btn.closest(".card"), id = art && art.dataset.id, c = id && state.cars.get(id); if (!c) return;
+  const act = btn.dataset.act, t = nowQatar();
+  if (act === "close") { state.open.delete(id); render(); }
+  else if (act === "sentto") {
+    const who = btn.dataset.who, both = btn.dataset.both === "1";
+    const list = [...(c.sent_to || []), { to: who, at: t }];
+    if (both) state.open.set(id + ":both", true); else if (who === "mohannad") state.open.delete(id + ":both");
+    save(id, { sent_to: list }); // the link itself opens WhatsApp
+  }
+  else if (act === "price" || act === "nophone" || act === "sendto") { state.open.set(id, state.open.get(id) === act ? null : act); if (!state.open.get(id)) state.open.delete(id); render(); if (act === "price") $("lp-" + id)?.focus(); }
+  else if (act === "buy") { state.open.set(id, "bought"); render(); }
+  else if (act === "confirmbought") { const p = $("bp-" + id)?.value; state.open.delete(id); await save(id, { status: "bought", bought_at: t, ...(p ? { bought_price: Number(p) } : {}) }); }
+  else if (act === "unbuy") { await save(id, { status: "open", bought_at: { __delete__: true } }).catch(() => {}); }
+  else if (act === "gone") { state.open.delete(id); await save(id, { status: "gone", gone_at: t }); }
+  else if (act === "passed") { state.open.delete(id); await save(id, { status: "passed", passed_at: t }); }
+  else if (act === "saveprice") {
+    const v = $("lp-" + id)?.value, n = $("ln-" + id)?.value || ""; if (!v) { toast("Type the price first."); return; }
+    const ph = [...(c.price_history || []), { at: t, price: Number(v), currency: c.currency || "QAR", note: n }];
+    state.open.delete(id); await save(id, { price_history: ph, last_price: Number(v) });
+  }
+});
+$("cseg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; state.country = state.country === b.dataset.c ? "" : b.dataset.c; render(); });
+$("fplat").addEventListener("change", (e) => { state.plat = e.target.value; render(); });
+$("fmodel").addEventListener("change", (e) => { state.model = e.target.value; render(); });
+$("q").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
+function goHash() { const id = decodeURIComponent(location.hash.slice(1)); if (!id || !state.cars.has(id)) return; state.status = "all"; render(); const el = document.getElementById(id); if (el) { el.classList.add("hl"); el.scrollIntoView({ block: "start" }); } }
+addEventListener("hashchange", goHash);
+render();
+
+/* ---------- data layer: encrypted cars.json in the GitHub repo ---------- */
+const REPO = "mohdaw95/car-pool", FILE = "cars.json", BRANCH = "main";
+const B = { enc: (u8) => btoa(String.fromCharCode(...u8)), dec: (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)) };
+const utf8 = { enc: (s) => new TextEncoder().encode(s), dec: (u8) => new TextDecoder().decode(u8) };
+const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const crypt = {
+  async key(pin, salt, iter) { const base = await crypto.subtle.importKey("raw", utf8.enc(pin), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); },
+  async open(raw, pin) { const k = await this.key(pin, B.dec(raw.salt), raw.iter || 200000); const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: B.dec(raw.iv) }, k, B.dec(raw.ct)); return JSON.parse(utf8.dec(new Uint8Array(pt))); },
+  async seal(payload, pin, raw) { const iter = raw.iter || 200000, k = await this.key(pin, B.dec(raw.salt), iter), iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, utf8.enc(JSON.stringify(payload)))); return { v: 1, kdf: "pbkdf2-sha256", iter, salt: raw.salt, iv: B.enc(iv), ct: B.enc(ct), updated_at: payload.updated_at, n: Object.keys(payload.cars || {}).length }; }
+};
+const gh = {
+  pin: store.get("cp_pin"), token: store.get("cp_token"), sha: null, raw: null, timer: null,
+  async api(path, init = {}) { const r = await fetch("https://api.github.com/repos/" + REPO + path, { ...init, headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + this.token, "X-GitHub-Api-Version": "2022-11-28", ...(init.headers || {}) } }); if (!r.ok) { const e = new Error(r.status === 401 ? "GitHub token rejected (401)" : r.status === 404 ? "repo or file not found (check the token's repository access)" : "GitHub " + r.status); e.status = r.status; throw e; } return r.json(); },
+  async fetchRaw() { // fresh copy: via the API when a token is set (no Pages delay), else the published file
+    if (this.token) { const j = await this.api("/contents/" + FILE + "?ref=" + BRANCH); this.sha = j.sha; return JSON.parse(utf8.dec(B.dec(j.content.replace(/\n/g, "")))); }
+    const r = await fetch(FILE + "?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("cars.json " + r.status); return r.json();
+  },
+  async load() {
+    const raw = await this.fetchRaw(); const payload = await crypt.open(raw, this.pin); this.raw = raw; this.apply(payload); return payload;
+  },
+  apply(payload) {
+    state.cars = new Map(Object.entries(payload.cars || {}).map(([id, c]) => [id, { id, ...c }]));
+    if (payload.people) PEOPLE = { ...PEOPLE, ...payload.people }; if (payload.my_phone) MY_PHONE = payload.my_phone;
+    $("tome").href = "https://wa.me/" + MY_PHONE + "?text=" + encodeURIComponent("My car pool: " + poolHome());
+    state.loaded = true; render(); goHash();
+    $("sync").textContent = "Pool updated " + when(payload.updated_at) + (this.token ? " · live from GitHub" : " · read-only on this device"); $("sync").classList.remove("pending");
+  },
+  async write(mutate, message) { // read the latest copy, change it, write it back; retry if someone else wrote in between
+    for (let i = 0; i < 4; i++) {
+      const raw = await this.fetchRaw(); const payload = await crypt.open(raw, this.pin);
+      mutate(payload); payload.updated_at = nowQatar();
+      const sealed = await crypt.seal(payload, this.pin, raw);
+      try { const j = await this.api("/contents/" + FILE, { method: "PUT", body: JSON.stringify({ message, branch: BRANCH, sha: this.sha, content: B.enc(utf8.enc(JSON.stringify(sealed, null, 1) + "\n")) }) }); this.sha = j.content.sha; this.raw = sealed; this.apply(payload); return; }
+      catch (e) { if (e.status !== 409 && e.status !== 422) throw e; await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
+    }
+    throw new Error("the pool changed while saving; try again");
+  },
+  poll() { clearInterval(this.timer); this.timer = setInterval(() => { if (document.visibilityState === "visible") this.load().catch(() => {}); }, 60000); }
+};
+function showGate(msg) { $("gate").hidden = false; $("pin").value = gh.pin; $("tok").value = gh.token; if (gh.token) $("tokbox").open = true; $("gateerr").textContent = msg || ""; $("pin").focus(); }
+$("gateform").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); const pin = $("pin").value.trim(), tok = $("tok").value.trim(); if (!pin) { $("gateerr").textContent = "Type the PIN."; return; }
+  gh.pin = pin; gh.token = tok; $("gateerr").textContent = "Opening…";
+  try { await gh.load(); store.set("cp_pin", pin); store.set("cp_token", tok); $("gate").hidden = true; gh.poll(); }
+  catch (e) { console.error(e); $("gateerr").textContent = /decrypt|operation/i.test(String(e.name || e.message || e)) ? "Wrong PIN." : "Couldn't open the pool: " + (e.message || e); }
+});
+$("gear").addEventListener("click", () => showGate(""));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && gh.pin && $("gate").hidden) gh.load().catch(() => {}); });
+(async () => {
+  if (!gh.pin) { state.loaded = true; $("note").textContent = "Enter your PIN to open the pool."; showGate(""); return; }
+  try { await gh.load(); gh.poll(); }
+  catch (e) { console.error(e); state.loaded = true; showGate(/decrypt|operation/i.test(String(e.name || e.message || e)) ? "Wrong PIN." : "Couldn't open the pool: " + (e.message || e)); }
+})();
+</script>
+</body>
+</html>
