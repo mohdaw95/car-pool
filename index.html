@@ -345,11 +345,14 @@ function render() {
   else renderTable(list);
   if (state.cars.size) $("note").textContent = `${list.length} of ${state.cars.size} cars shown · prices as posted; "Last price" is what the seller told you.`;
 }
+const local = { get() { try { return JSON.parse(localStorage.getItem("cp_local") || "{}"); } catch { return {}; } }, set(v) { try { localStorage.setItem("cp_local", JSON.stringify(v)); } catch {} },
+  remember(id, patch) { const v = this.get(); v[id] = applyPatch(v[id] || {}, patch); this.set(v); },
+  applyAll() { const v = this.get(); let n = 0; for (const [id, patch] of Object.entries(v)) { const c = state.cars.get(id); if (c) { applyPatch(c, patch); n++; } } return n; } };
 function applyPatch(obj, patch) { for (const [k, v] of Object.entries(patch)) { if (v && typeof v === "object" && v.__delete__) delete obj[k]; else obj[k] = v; } return obj; }
 async function save(id, patch) {
   const c = state.cars.get(id); if (!c) return;
   applyPatch(c, patch); render();
-  if (!gh.token) { toast("Changed on this screen only. Add a GitHub token (⚙) to save."); return; }
+  if (!gh.token) { local.remember(id, patch); toast("Kept on this phone only. Add a GitHub token (⚙) to save it to the pool."); return; }
   try { await gh.write((payload) => { payload.cars[id] = applyPatch(payload.cars[id] || {}, patch); }, "Pool: " + id + " " + Object.keys(patch).join(",")); toast("Saved to the pool"); }
   catch (e) { console.error(e); toast("Couldn't save: " + (e.message || e)); }
 }
@@ -413,8 +416,9 @@ const gh = {
     state.cars = new Map(Object.entries(payload.cars || {}).map(([id, c]) => [id, { id, ...c }]));
     if (payload.people) PEOPLE = { ...PEOPLE, ...payload.people }; if (Array.isArray(payload.paused_models)) PAUSED = payload.paused_models; if (payload.my_phone) MY_PHONE = payload.my_phone;
     $("tome").href = "https://wa.me/" + MY_PHONE + "?text=" + encodeURIComponent("My car pool: " + poolHome());
+    const nLocal = this.token ? 0 : local.applyAll(); if (this.token && Object.keys(local.get()).length) { this.flushLocal(); }
     state.loaded = true; render(); goHash();
-    $("sync").textContent = "Pool updated " + when(payload.updated_at) + (this.token ? " · live from GitHub" : " · read-only on this device"); $("sync").classList.remove("pending");
+    $("sync").textContent = "Pool updated " + when(payload.updated_at) + (this.token ? " · live from GitHub" : " · no token on this device" + (nLocal ? " · " + nLocal + " change" + (nLocal === 1 ? "" : "s") + " kept on this phone only" : "")); $("sync").classList.remove("pending");
   },
   async write(mutate, message) { // read the latest copy, change it, write it back; retry if someone else wrote in between
     for (let i = 0; i < 4; i++) {
@@ -426,6 +430,7 @@ const gh = {
     }
     throw new Error("the pool changed while saving; try again");
   },
+  async flushLocal() { const v = local.get(); const ids = Object.keys(v); if (!ids.length) return; try { await this.write((payload) => { for (const id of ids) payload.cars[id] = applyPatch(payload.cars[id] || {}, v[id]); }, "Pool: sync " + ids.length + " change(s) made on the phone"); local.set({}); toast("Saved " + ids.length + " earlier change(s) to the pool"); } catch (e) { console.error(e); } },
   poll() { clearInterval(this.timer); this.timer = setInterval(() => { if (document.visibilityState === "visible") this.load().catch(() => {}); }, 60000); }
 };
 function showGate(msg) { $("gate").hidden = false; $("pin").value = gh.pin; $("tok").value = gh.token; if (gh.token) $("tokbox").open = true; $("gateerr").textContent = msg || ""; $("pin").focus(); }
