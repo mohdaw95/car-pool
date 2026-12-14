@@ -99,9 +99,11 @@ def main(a):
     if cmd == "add":
         src = sys.stdin if a[1] == "-" else open(a[1]); data = json.load(src)
         items = data.items() if isinstance(data, dict) else [(d.pop("id"), d) for d in data]
-        new = []
+        new = []; paused = [m.lower() for m in payload.get("paused_models", [])]
         for i, d in items:
             d = {k: v for k, v in d.items() if k != "id"}
+            if i not in cars and any(m in (str(d.get("model", "")) + " " + str(d.get("title", ""))).lower() for m in paused):
+                print("skipped (paused model, same rule as the routine):", i, d.get("title")); continue
             if i not in cars: d.setdefault("found_at", now()); d.setdefault("status", "open"); new.append(i)
             cars.setdefault(i, {}).update(d)
         write(payload, salt, iters, f"Add {len(new)} car(s), update {len(list(items)) - len(new) if isinstance(data, dict) else 0}: " + ", ".join(new)[:120]); return

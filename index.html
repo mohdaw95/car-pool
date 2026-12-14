@@ -230,7 +230,8 @@ function allAdsUrl(c) {
 }
 function waText(c) { return encodeURIComponent("hello\n" + (c.url || "") + "\nis it GCC\nany accidents\nis the chassis ok?\nand what is the last price i will finalize today"); }
 function sendLinkText(c) { return encodeURIComponent(c.title + " – " + money(lastPrice(c), c.currency) + (c.km ? " – " + fmtN(c.km) + " km" : "") + (c.location ? " – " + c.location : "") + "\nAd: " + (c.url || "") + "\nIn my pool: " + poolLink(c.id)); }
-let MY_PHONE = "";
+let MY_PHONE = "", PAUSED = ["Yaris", "Accent", "Picanto"]; // same paused models as the hourly routine; overridden by paused_models in the data file
+function isPaused(c) { const t = ((c.model || "") + " " + (c.title || "")).toLowerCase(); return PAUSED.some((m) => t.includes(String(m).toLowerCase())); }
 let PEOPLE = { fathi: { name: "Fathi", phone: "" }, mohannad: { name: "مهند Mohannad", phone: "" } };
 function personText(c, who) { return encodeURIComponent(c.url || ""); } // only the ad link, nothing else
 function personLink(c, who) { return "https://wa.me/" + PEOPLE[who].phone + "?text=" + personText(c, who); }
@@ -264,9 +265,9 @@ function history(c) {
 }
 function lastPrice(c) { const ph = c.price_history || []; return c.last_price != null ? c.last_price : ph.length ? ph[ph.length - 1].price : c.price; }
 function matches(c) {
-  if (state.status === "open" && c.status && c.status !== "open") return false;
+  if (state.status === "open" && ((c.status && c.status !== "open") || isPaused(c))) return false;
   if (state.status === "bought" && c.status !== "bought") return false;
-  if (state.status === "contacted" && (!c.contacted_at || c.status === "forgotten")) return false;
+  if (state.status === "contacted" && (!c.contacted_at || c.status === "forgotten" || isPaused(c))) return false;
   if (state.country && countryOf(c) !== state.country) return false;
   if (state.plat && c.platform !== state.plat) return false;
   if (state.model && (c.model || "") !== state.model) return false;
@@ -275,11 +276,11 @@ function matches(c) {
 }
 function sortedCars() { return [...state.cars.values()].sort((a, b) => (b.found_at || b.listed_at || "").localeCompare(a.found_at || a.listed_at || "")); }
 function renderTiles() {
-  const all = [...state.cars.values()], open = all.filter((c) => !c.status || c.status === "open").length, bought = all.filter((c) => c.status === "bought").length, contacted = all.filter((c) => c.contacted_at).length;
+  const all = [...state.cars.values()], open = all.filter((c) => (!c.status || c.status === "open") && !isPaused(c)).length, bought = all.filter((c) => c.status === "bought").length, contacted = all.filter((c) => c.contacted_at).length;
   const wk = Date.now() - 7 * 864e5, recent = all.filter((c) => c.found_at && new Date(c.found_at.replace(" ", "T") + ":00+03:00").getTime() > wk).length;
   const t = (k, n, l) => `<button class="tile" data-status="${k}" aria-pressed="${state.status === k}"><b>${n}</b><span>${l}</span></button>`;
   $("tiles").innerHTML = t("open", open, "Open") + t("contacted", contacted, "Contacted") + t("bought", bought, "Bought") + t("all", all.length, "All");
-  const today = all.filter(isNew).length;
+  const today = all.filter((c) => isNew(c) && !isPaused(c)).length;
   $("sub").textContent = all.length ? `${all.length} cars · ${today} new in the last 24 h · ${recent} in the last 7 days` : "Every car the hourly monitor found, with its history.";
 }
 function renderFilters() {
@@ -295,11 +296,11 @@ function card(c) {
   const loc = `<div class="loc">${ICONS.pin}${esc([c.location, countryOf(c)].filter((x, i, a) => x && a.indexOf(x) === i).join(", ") || "Location not stated")}</div>`;
   const pane = state.open.get(c.id);
   const waSeller = c.seller_phone ? `<a href="https://wa.me/${esc(String(c.seller_phone).replace(/\D/g, ""))}?text=${waText(c)}" target="_blank" rel="noopener">${ICONS.wa}Send WhatsApp</a>` : `<button aria-disabled="true" data-act="nophone">${ICONS.wa}Send WhatsApp</button>`;
-  const fresh = isNew(c) && st === "open", warns = warnings(c);
-  return `<article class="card ${st === "bought" ? "bought" : ""} ${st === "forgotten" ? "forgotten" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
+  const fresh = isNew(c) && st === "open" && !isPaused(c), warns = warnings(c);
+  return `<article class="card ${st === "bought" ? "bought" : ""} ${st === "forgotten" || isPaused(c) ? "forgotten" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
     <div class="chead"><div class="cbody">
       <div class="ctop"><h3 class="title">${esc(c.title)}</h3><div class="price">${esc(money(c.price, c.currency))}<small>ad price</small><small class="lastp ${lp !== c.price ? "has" : ""}">Seller last price: ${lp !== c.price ? esc(money(lp, c.currency)) : "not yet"}</small></div></div>
-      <div class="badges">${fresh ? '<span class="badge new">New · last 24 h</span>' : ""}${warns.map((w) => `<span class="badge red">⚠ ${esc(w)}</span>`).join("")}<span class="badge plat">${esc(PLAT[c.platform] || c.platform || "")}</span><span class="badge st-${st}">${st === "open" ? "Open" : st === "bought" ? "Bought" : st === "gone" ? "Gone" : st === "forgotten" ? "Forgotten" : "Passed"}</span>${c.contacted_at ? '<span class="badge">Seller contacted</span>' : ""}${c.seller_reply ? '<span class="badge">Replied</span>' : ""}</div>
+      <div class="badges">${fresh ? '<span class="badge new">New · last 24 h</span>' : ""}${isPaused(c) ? '<span class="badge st-forgotten">Paused model · not in the search</span>' : ""}${warns.map((w) => `<span class="badge red">⚠ ${esc(w)}</span>`).join("")}<span class="badge plat">${esc(PLAT[c.platform] || c.platform || "")}</span><span class="badge st-${st}">${st === "open" ? "Open" : st === "bought" ? "Bought" : st === "gone" ? "Gone" : st === "forgotten" ? "Forgotten" : "Passed"}</span>${c.contacted_at ? '<span class="badge">Seller contacted</span>' : ""}${c.seller_reply ? '<span class="badge">Replied</span>' : ""}</div>
       <div class="facts">${facts}</div>
       ${loc}
     </div></div>
@@ -402,7 +403,7 @@ const gh = {
   },
   apply(payload) {
     state.cars = new Map(Object.entries(payload.cars || {}).map(([id, c]) => [id, { id, ...c }]));
-    if (payload.people) PEOPLE = { ...PEOPLE, ...payload.people }; if (payload.my_phone) MY_PHONE = payload.my_phone;
+    if (payload.people) PEOPLE = { ...PEOPLE, ...payload.people }; if (Array.isArray(payload.paused_models)) PAUSED = payload.paused_models; if (payload.my_phone) MY_PHONE = payload.my_phone;
     $("tome").href = "https://wa.me/" + MY_PHONE + "?text=" + encodeURIComponent("My car pool: " + poolHome());
     state.loaded = true; render(); goHash();
     $("sync").textContent = "Pool updated " + when(payload.updated_at) + (this.token ? " · live from GitHub" : " · read-only on this device"); $("sync").classList.remove("pending");
