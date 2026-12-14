@@ -206,7 +206,7 @@ const ICONS = {
   car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h-2v-5l2.5-6h11l2.5 6v5h-2"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/></svg>'
 };
 const PLAT = { mzad: "Mzad Qatar", qatarsale: "Qatar Sale", ql: "Qatar Living", dubizzle: "Dubizzle UAE", fb: "Facebook Marketplace" };
-const state = { cars: new Map(), view: "cards", country: "", plat: "", model: "", q: "", status: "open", open: new Map(), loaded: false };
+const state = { cars: new Map(), view: "cards", country: "", plat: "", model: "", q: "", status: "all", open: new Map(), loaded: false };
 function countryOf(c) { if (c.country) return c.country; if (c.platform === "dubizzle" || (c.currency || "").toUpperCase() === "AED") return "UAE"; if (c.platform === "mzad" || c.platform === "qatarsale" || c.platform === "ql" || (c.currency || "").toUpperCase() === "QAR") return "Qatar"; return "Other"; }
 let toastTimer;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); }
@@ -430,7 +430,7 @@ const gh = {
     }
     throw new Error("the pool changed while saving; try again");
   },
-  async flushLocal() { const v = local.get(); const ids = Object.keys(v); if (!ids.length) return; try { await this.write((payload) => { for (const id of ids) payload.cars[id] = applyPatch(payload.cars[id] || {}, v[id]); }, "Pool: sync " + ids.length + " change(s) made on the phone"); local.set({}); toast("Saved " + ids.length + " earlier change(s) to the pool"); } catch (e) { console.error(e); } },
+  async flushLocal() { const v = local.get(); const ids = Object.keys(v); if (!ids.length) return; local.set({}); try { await this.write((payload) => { for (const id of ids) payload.cars[id] = applyPatch(payload.cars[id] || {}, v[id]); }, "Pool: sync " + ids.length + " change(s) made on the phone"); toast("Saved " + ids.length + " earlier change(s) to the pool"); } catch (e) { console.error(e); local.set(v); } },
   poll() { clearInterval(this.timer); this.timer = setInterval(() => { if (document.visibilityState === "visible") this.load().catch(() => {}); }, 60000); }
 };
 function showGate(msg) { $("gate").hidden = false; $("pin").value = gh.pin; $("tok").value = gh.token; if (gh.token) $("tokbox").open = true; $("gateerr").textContent = msg || ""; $("pin").focus(); }
