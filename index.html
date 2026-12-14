@@ -443,7 +443,7 @@ $("gateform").addEventListener("submit", async (ev) => {
 $("gear").addEventListener("click", () => showGate(""));
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && gh.pin && $("gate").hidden) gh.load().catch(() => {}); });
 (async () => {
-  const k = new URLSearchParams(location.search).get("k"); if (k) { gh.pin = k; store.set("cp_pin", k); } // a link with ?k=<PIN> opens without asking and keeps working from the home screen
+  const qs = new URLSearchParams(location.search), k = qs.get("k"), tk = qs.get("t"); if (k) { gh.pin = k; store.set("cp_pin", k); } if (tk) { gh.token = tk; store.set("cp_token", tk); } // a link with ?k=<PIN>&t=<token> opens without asking and keeps working from the home screen
   if (!gh.pin) { state.loaded = true; $("note").textContent = "Enter your PIN to open the pool."; showGate(""); return; }
   try { await gh.load(); gh.poll(); }
   catch (e) { console.error(e); state.loaded = true; showGate(/decrypt|operation/i.test(String(e.name || e.message || e)) ? "Wrong PIN." : "Couldn't open the pool: " + (e.message || e)); }
