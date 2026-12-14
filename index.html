@@ -111,6 +111,7 @@ button.badge.prio.on { background: var(--warn); color: #fff; border: 1px solid t
 .acts .pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .acts a.openad { flex: 1 1 100%; min-height: 44px; font-size: .95rem; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); order: -1; }
 .acts a.openad svg { width: 18px; height: 18px; }
+.acts a.chat { background: #25d366; color: #fff; border-color: #25d366; }
 .acts .done { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .acts [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .acts svg { width: 14px; height: 14px; flex: none; }
@@ -301,7 +302,8 @@ function card(c) {
   const facts = [c.year && `<span>Year <b>${esc(c.year)}</b></span>`, c.km != null && c.km !== "" && `<span>Mileage <b>${fmtN(c.km)} km</b></span>`, c.fuel && `<span>${esc(c.fuel)}</span>`, c.spec && `<span>${esc(c.spec)}</span>`].filter(Boolean).join("");
   const loc = `<div class="loc">${ICONS.pin}${esc([c.location, countryOf(c)].filter((x, i, a) => x && a.indexOf(x) === i).join(", ") || "Location not stated")}</div>`;
   const pane = state.open.get(c.id);
-  const waSeller = c.seller_phone ? `<a href="https://wa.me/${esc(String(c.seller_phone).replace(/\D/g, ""))}?text=${waText(c)}" target="_blank" rel="noopener">${ICONS.wa}Send WhatsApp</a>` : `<button aria-disabled="true" data-act="nophone">${ICONS.wa}Send WhatsApp</button>`;
+  const phone = c.seller_phone ? String(c.seller_phone).replace(/\D/g, "") : "";
+  const waSeller = phone ? `<a href="https://wa.me/${esc(phone)}?text=${waText(c)}" target="_blank" rel="noopener">${ICONS.wa}Send WhatsApp</a><a class="chat" href="https://wa.me/${esc(phone)}" target="_blank" rel="noopener" title="+${esc(phone)}">${ICONS.wa}Open chat</a>` : `<button aria-disabled="true" data-act="nophone">${ICONS.wa}Send WhatsApp</button>`;
   const fresh = isNew(c) && st === "open" && !isPaused(c), warns = warnings(c);
   return `<article class="card ${st === "bought" ? "bought" : ""} ${st === "forgotten" || isPaused(c) ? "forgotten" : ""} ${c.priority && st === "open" ? "prio" : ""} ${fresh ? "today" : ""} ${warns.length ? "flagged" : ""}" id="${esc(c.id)}" data-id="${esc(c.id)}">
     <div class="chead"><div class="cbody">
