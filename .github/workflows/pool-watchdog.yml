@@ -1,0 +1,43 @@
+name: Pool watchdog
+
+# Sends a WhatsApp warning when the hourly car monitor stops checking in
+# (see tools/watchdog.py). The monitor runs 09:08-23:08 Doha; this checks
+# every hour from 12:45 to 23:45 Doha (UTC+3).
+on:
+  schedule:
+    - cron: "45 9-20 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test WhatsApp message"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: pool-watchdog
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the monitor's last check-in
+        env:
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          TEST: ${{ inputs.test }}
+        run: python3 tools/watchdog.py
+
+      - name: Save the warning state
+        run: |
+          [ -z "$(git status --porcelain -- watchdog.json)" ] && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add watchdog.json
+          git commit -m "Watchdog: WhatsApp warning state"
+          for i in 1 2 3; do git push && exit 0; git pull --rebase || git rebase --abort; done
+          exit 1

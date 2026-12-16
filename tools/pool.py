@@ -17,12 +17,16 @@ Commands (run from anywhere; the repo path defaults to ~/car-pool, override with
   pool.py set  <id> key=value ...      set fields (numbers/true/false/null/JSON are parsed; "-key" deletes)
   pool.py log  <id> <event> [note]     append to history: price <n>, reply "<text>", sent, contacted <phone>, gone, bought [price]
   pool.py init <plain.json>            create cars.json from a plain {cars:{...}} payload (first time only)
+  pool.py ping                         check in: write the run time to status.json (no PIN needed). Run it at the
+                                       end of EVERY hourly run, even when nothing new was found; the GitHub
+                                       watchdog sends a WhatsApp warning when the check-ins stop.
 Every writing command re-reads the latest file (git pull --rebase), writes, commits and pushes.
 """
 import base64, json, os, subprocess, sys, datetime, secrets, hashlib
 
 REPO = os.path.expanduser(os.environ.get("CARPOOL_REPO", "~/car-pool"))
 FILE = os.path.join(REPO, "cars.json")
+STATUS = os.path.join(REPO, "status.json")   # plain text, only the time of the last monitor run
 ITER = 200000
 
 def pin():
@@ -42,7 +46,7 @@ def aesgcm():
 
 def key(p, salt, iters): return hashlib.pbkdf2_hmac("sha256", p.encode(), salt, iters, 32)
 
-def now(): return (datetime.datetime.utcnow() + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M")
+def now(): return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M")
 
 def git(*a, check=True):
     return subprocess.run(["git", "-C", REPO, *a], check=check, capture_output=True, text=True)
@@ -64,11 +68,20 @@ def write(payload, salt, iters, message):
            "ct": base64.b64encode(ct).decode(), "updated_at": payload["updated_at"], "n": len(payload.get("cars", {}))}
     json.dump(raw, open(FILE, "w"), indent=1); open(FILE, "a").write("\n")
     git("add", "cars.json"); git("commit", "-m", message, check=False)
+    push(message)
+
+def push(message):
     for attempt in range(3):
         r = git("push", check=False)
         if r.returncode == 0: print("pushed:", message); return
-        git("pull", "--rebase", check=False)
+        if git("pull", "--rebase", check=False).returncode: git("rebase", "--abort", check=False)
     sys.exit("push failed:\n" + r.stderr)
+
+def ping():
+    pull()
+    json.dump({"last_run": now()}, open(STATUS, "w"), indent=1); open(STATUS, "a").write("\n")
+    git("add", "status.json"); git("commit", "-m", "Monitor check-in", check=False)
+    push("Monitor check-in")
 
 def pull():
     r = git("pull", "--rebase", check=False)
@@ -88,6 +101,7 @@ def main(a):
         if not os.path.exists(FILE) or input("cars.json exists. Overwrite? (yes/no) ") == "yes":
             write(plain, salt, ITER, "Create car pool"); return
         return
+    if cmd == "ping": ping(); return
     pull()
     payload, salt, iters = read(); cars = payload.setdefault("cars", {})
     if cmd == "list":
