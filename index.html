@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0f6e56">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="description" content="A private pool of the used cars the hourly car monitor found on Mzad Qatar, Qatar Sale, Qatar Living, Dubizzle and Facebook Marketplace. Each car card shows the ad, price, mileage and a history timeline: when it was listed, when the monitor found it, when it was sent on WhatsApp, when the seller was contacted and what they replied. Buttons mark a car as bought, record the seller's last price, share or send the link, open all ads for that model and message the seller on WhatsApp. Also called the car list, car tracker or used-car finds.">
+<meta name="description" content="A private pool of the used cars the hourly car monitor found on Mzad Qatar, Qatar Sale, Qatar Living, Dubizzle, YallaMotor, OpenSooq, 4Sale (Kuwait) and Facebook Marketplace. Each car card shows the ad, price, mileage and a history timeline: when it was listed, when the monitor found it, when it was sent on WhatsApp, when the seller was contacted and what they replied. Buttons mark a car as bought, record the seller's last price, share or send the link, open all ads for that model and message the seller on WhatsApp. Also called the car list, car tracker or used-car finds.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: a garage board. Sticky toolbar with counts and filters, then a responsive grid of car cards; each card is ad facts on top, a dated history rail, and a row of actions. */
@@ -174,7 +174,7 @@ table.all td.num { text-align: right; font-variant-numeric: tabular-nums; }
 <div class="wrap">
   <div class="tools">
     <div class="seg" id="viewseg"><button data-v="cards" aria-pressed="true">List</button><button data-v="table" aria-pressed="false">All ads</button></div>
-    <div class="seg" id="cseg" aria-label="Country"><button data-c="Qatar" aria-pressed="false">&#x1F1F6;&#x1F1E6; Qatar</button><button data-c="UAE" aria-pressed="false">&#x1F1E6;&#x1F1EA; UAE</button></div>
+    <div class="seg" id="cseg" aria-label="Country"><button data-c="Qatar" aria-pressed="false">&#x1F1F6;&#x1F1E6; Qatar</button><button data-c="UAE" aria-pressed="false">&#x1F1E6;&#x1F1EA; UAE</button><button data-c="Kuwait" aria-pressed="false">&#x1F1F0;&#x1F1FC; Kuwait</button></div>
     <select id="fplat"><option value="">All platforms</option></select>
     <select id="fmodel"><option value="">All models</option></select>
     <input id="q" type="search" placeholder="Search title, location, phone…" aria-label="Search">
@@ -205,9 +205,9 @@ const ICONS = {
   hide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 20c-7 0-11-8-11-8a20 20 0 0 1 5.1-6M9.9 4.2A9.5 9.5 0 0 1 12 4c7 0 11 8 11 8a20 20 0 0 1-2.3 3.4M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg>',
   car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h-2v-5l2.5-6h11l2.5 6v5h-2"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/></svg>'
 };
-const PLAT = { mzad: "Mzad Qatar", qatarsale: "Qatar Sale", ql: "Qatar Living", dubizzle: "Dubizzle UAE", fb: "Facebook Marketplace" };
+const PLAT = { mzad: "Mzad Qatar", qatarsale: "Qatar Sale", ql: "Qatar Living", dubizzle: "Dubizzle UAE", yallamotor: "YallaMotor UAE", opensooq: "OpenSooq UAE", "4sale": "4Sale Kuwait", fb: "Facebook Marketplace" };
 const state = { cars: new Map(), view: "cards", country: "", plat: "", model: "", q: "", status: "all", open: new Map(), loaded: false };
-function countryOf(c) { if (c.country) return c.country; if (c.platform === "dubizzle" || (c.currency || "").toUpperCase() === "AED") return "UAE"; if (c.platform === "mzad" || c.platform === "qatarsale" || c.platform === "ql" || (c.currency || "").toUpperCase() === "QAR") return "Qatar"; return "Other"; }
+function countryOf(c) { if (c.country) return c.country; if (c.platform === "4sale" || (c.currency || "").toUpperCase() === "KWD") return "Kuwait"; if (c.platform === "dubizzle" || c.platform === "yallamotor" || c.platform === "opensooq" || (c.currency || "").toUpperCase() === "AED") return "UAE"; if (c.platform === "mzad" || c.platform === "qatarsale" || c.platform === "ql" || (c.currency || "").toUpperCase() === "QAR") return "Qatar"; return "Other"; }
 let toastTimer;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600); }
 function fmtN(n) { return n == null || n === "" ? "" : Number(n).toLocaleString("en-US"); }
